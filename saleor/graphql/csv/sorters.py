@@ -8,6 +8,7 @@ class ExportFileSortField(graphene.Enum):
     CREATED_AT = ["created_at"]
     UPDATED_AT = ["updated_at"]
     LAST_MODIFIED_AT = ["updated_at", "pk"]
+    EXPIRES_AT = ["expires_at", "pk"]
 
     @property
     def description(self):
@@ -17,6 +18,7 @@ class ExportFileSortField(graphene.Enum):
             ExportFileSortField.CREATED_AT.name: "creation date.",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
             ExportFileSortField.UPDATED_AT.name: "update date.",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
             ExportFileSortField.LAST_MODIFIED_AT.name: "update date.",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
+            ExportFileSortField.EXPIRES_AT.name: "expiration date.",  # type: ignore[attr-defined] # graphene.Enum is not typed # noqa: E501
         }
 
         for self.name in ExportFileSortField.__enum__._member_names_:

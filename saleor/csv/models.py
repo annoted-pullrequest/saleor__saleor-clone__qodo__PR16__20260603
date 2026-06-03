@@ -17,6 +17,8 @@ class ExportFile(Job):
         App, related_name="export_files", on_delete=models.CASCADE, null=True
     )
     content_file = models.FileField(upload_to="export_files", null=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    file_size = models.PositiveBigIntegerField(null=True, blank=True)
 
 
 class ExportEvent(models.Model):

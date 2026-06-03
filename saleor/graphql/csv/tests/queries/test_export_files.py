@@ -18,6 +18,7 @@ FILTER_EXPORT_FILES_QUERY = """
                     status
                     createdAt
                     updatedAt
+                    expiresAt
                     url
                     user{
                         email
@@ -41,6 +42,7 @@ SORT_EXPORT_FILES_QUERY = """
                     status
                     updatedAt
                     createdAt
+                    expiresAt
                     url
                     user{
                         email
@@ -140,6 +142,43 @@ def test_filter_export_files_by_ended_at_date(
     content = get_graphql_content(response)
     nodes = content["data"]["exportFiles"]["edges"]
 
+    assert len(nodes) == count
+
+
+@pytest.mark.parametrize(
+    ("expires_at_filter", "count"),
+    [
+        ({"expiresAt": {"gte": "2019-04-19T00:00:00+00:00"}}, 2),
+        ({"expiresAt": {"lte": "2019-04-19T00:00:00+00:00"}}, 3),
+    ],
+)
+def test_filter_export_files_by_expires_at_date(
+    staff_api_client,
+    export_file_list,
+    permission_manage_products,
+    permission_manage_apps,
+    expires_at_filter,
+    count,
+):
+    # given
+    expires_at = datetime.datetime(2019, 4, 18, tzinfo=datetime.UTC)
+    for index, export_file in enumerate(export_file_list):
+        export_file.expires_at = expires_at + datetime.timedelta(days=index)
+    ExportFile.objects.bulk_update(export_file_list, ["expires_at"])
+
+    query = FILTER_EXPORT_FILES_QUERY
+    variables = {"filter": expires_at_filter}
+
+    # when
+    response = staff_api_client.post_graphql(
+        query,
+        variables=variables,
+        permissions=[permission_manage_products, permission_manage_apps],
+    )
+
+    # then
+    content = get_graphql_content(response)
+    nodes = content["data"]["exportFiles"]["edges"]
     assert len(nodes) == count
 
 
@@ -276,6 +315,41 @@ def test_sort_export_files_query_by_updated_at_date(
     assert len(nodes) == 2
     assert nodes[0]["node"]["id"] == graphene.Node.to_global_id(
         "ExportFile", user_export_file.pk
+    )
+
+
+def test_sort_export_files_query_by_expires_at_date(
+    staff_api_client,
+    user_export_file,
+    permission_manage_products,
+    permission_manage_apps,
+    staff_user,
+):
+    # given
+    user_export_file.expires_at = datetime.datetime(2026, 5, 27, tzinfo=datetime.UTC)
+    user_export_file.save(update_fields=["expires_at", "updated_at"])
+
+    second_export_file = ExportFile.objects.create(
+        user=staff_user,
+        expires_at=user_export_file.expires_at - datetime.timedelta(hours=1),
+    )
+
+    query = SORT_EXPORT_FILES_QUERY
+    variables = {"sortBy": {"field": "EXPIRES_AT", "direction": "ASC"}}
+
+    # when
+    response = staff_api_client.post_graphql(
+        query,
+        variables=variables,
+        permissions=[permission_manage_products, permission_manage_apps],
+    )
+
+    # then
+    content = get_graphql_content(response)
+    nodes = content["data"]["exportFiles"]["edges"]
+    assert len(nodes) == 2
+    assert nodes[0]["node"]["id"] == graphene.Node.to_global_id(
+        "ExportFile", second_export_file.pk
     )
 
 

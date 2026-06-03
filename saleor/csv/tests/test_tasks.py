@@ -303,3 +303,41 @@ def test_delete_old_export_files(default_storage_delete_mock, staff_user):
             id__in=[export_file.id for export_file in not_expired_export_files]
         )
     ) == len(not_expired_export_files)
+
+
+@override_settings(EXPORT_FILES_TIMEDELTA=datetime.timedelta(days=5))
+@patch("django.core.files.storage.default_storage.exists", lambda x: True)
+@patch("django.core.files.storage.default_storage.delete")
+def test_delete_old_export_files_with_explicit_expiry(
+    default_storage_delete_mock, staff_user
+):
+    # given
+    now = timezone.now()
+    expired_file_mock = MagicMock(spec=File)
+    expired_file_mock.name = "expired.csv"
+    active_file_mock = MagicMock(spec=File)
+    active_file_mock.name = "active.csv"
+
+    expired_export_file = ExportFile.objects.create(
+        user=staff_user,
+        status=JobStatus.SUCCESS,
+        expires_at=now - datetime.timedelta(minutes=1),
+    )
+    active_export_file = ExportFile.objects.create(
+        user=staff_user,
+        status=JobStatus.SUCCESS,
+        expires_at=now + datetime.timedelta(days=1),
+    )
+    expired_export_file.content_file = expired_file_mock
+    active_export_file.content_file = active_file_mock
+    ExportFile.objects.bulk_update(
+        [expired_export_file, active_export_file], ["content_file"]
+    )
+
+    # when
+    delete_old_export_files()
+
+    # then
+    default_storage_delete_mock.assert_called_once_with(expired_file_mock.name)
+    assert not ExportFile.objects.filter(id=expired_export_file.id).exists()
+    assert ExportFile.objects.filter(id=active_export_file.id).exists()

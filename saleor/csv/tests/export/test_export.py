@@ -632,16 +632,25 @@ def test_create_file_with_headers_xlsx(user_export_file, tmpdir, media_root):
 
 
 def test_save_csv_file_in_export_file(user_export_file, tmpdir, media_root):
+    # given
+    now = datetime.datetime(2026, 5, 27, 12, 0, tzinfo=datetime.UTC)
     file_mock = MagicMock(spec=File)
     file_mock.name = "temp_file.csv"
+    file_mock.tell.return_value = 128
     file_name = "test.csv"
 
     assert not user_export_file.content_file
 
-    save_csv_file_in_export_file(user_export_file, file_mock, file_name)
+    # when
+    with freeze_time(now):
+        save_csv_file_in_export_file(user_export_file, file_mock, file_name)
 
+    # then
     user_export_file.refresh_from_db()
     assert user_export_file.content_file
+    assert user_export_file.file_size == file_mock.tell.return_value
+    assert user_export_file.expires_at > now
+    file_mock.seek.assert_called_with(0, 2)
 
     shutil.rmtree(tmpdir)
 

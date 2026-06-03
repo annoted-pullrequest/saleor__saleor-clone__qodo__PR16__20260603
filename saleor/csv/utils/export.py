@@ -275,4 +275,8 @@ def append_to_file(
 def save_csv_file_in_export_file(
     export_file: "ExportFile", temporary_file: IO[bytes], file_name: str
 ):
+    temporary_file.seek(0, 2)
+    export_file.file_size = temporary_file.tell()
+    export_file.expires_at = timezone.now() + settings.EXPORT_FILES_TIMEDELTA
     export_file.content_file.save(file_name, temporary_file)
+    export_file.save(update_fields=["file_size", "expires_at", "updated_at"])

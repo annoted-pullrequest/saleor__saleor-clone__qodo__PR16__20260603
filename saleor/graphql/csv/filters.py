@@ -3,7 +3,9 @@ from django.db.models import Exists, OuterRef, Q
 
 from ...account.models import User
 from ...app.models import App
-from ..core.filters import BaseJobFilter, FilterInputObjectType
+from ...utils.filters import filter_range_field
+from ..core.filters import BaseJobFilter, FilterInputObjectType, ObjectTypeFilter
+from ..core.types import DateTimeRangeInput
 
 
 def filter_user(qs, _, value):
@@ -24,9 +26,16 @@ def filter_app(qs, _, value):
     return qs.filter(Exists(apps.filter(id=OuterRef("app_id"))))
 
 
+def filter_expires_at(qs, _, value):
+    return filter_range_field(qs, "updated_at", value)
+
+
 class ExportFileFilter(BaseJobFilter):
     user = django_filters.CharFilter(method=filter_user)
     app = django_filters.CharFilter(method=filter_app)
+    expires_at = ObjectTypeFilter(
+        input_class=DateTimeRangeInput, method=filter_expires_at
+    )
 
 
 class ExportFileFilterInput(FilterInputObjectType):

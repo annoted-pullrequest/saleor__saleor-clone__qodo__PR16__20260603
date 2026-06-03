@@ -10,6 +10,7 @@ from ..app.dataloaders import AppByIdLoader
 from ..app.types import App
 from ..core import ResolveInfo
 from ..core.connection import CountableConnection
+from ..core.descriptions import ADDED_IN_322
 from ..core.scalars import DateTime
 from ..core.types import Job, ModelObjectType, NonNullList
 from ..utils import get_user_or_app_from_context
@@ -75,6 +76,13 @@ class ExportEvent(ModelObjectType[models.ExportEvent]):
 class ExportFile(ModelObjectType[models.ExportFile]):
     id = graphene.GlobalID(required=True, description="The ID of the export file.")
     url = graphene.String(description="The URL of field to download.")
+    expires_at = DateTime(
+        description="Date when the exported file stops being available."
+        + ADDED_IN_322,
+    )
+    file_size = graphene.Int(
+        description="Size of the exported file in bytes." + ADDED_IN_322,
+    )
     events = NonNullList(
         ExportEvent,
         description="List of events associated with the export.",

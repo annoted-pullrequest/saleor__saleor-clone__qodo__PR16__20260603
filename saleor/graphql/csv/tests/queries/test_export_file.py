@@ -1,3 +1,5 @@
+import datetime
+
 import graphene
 
 from .....core import JobStatus
@@ -11,6 +13,8 @@ EXPORT_FILE_QUERY = """
             status
             createdAt
             updatedAt
+            expiresAt
+            fileSize
             url
             user{
                 email
@@ -82,6 +86,8 @@ def test_query_export_file(
     assert data["status"] == JobStatus.PENDING.upper()
     assert data["createdAt"]
     assert data["updatedAt"]
+    assert data["expiresAt"] is None
+    assert data["fileSize"] is None
     assert data["app"] is None
     assert not data["url"]
     assert data["user"]["email"] == staff_api_client.user.email
@@ -265,6 +271,33 @@ def test_query_export_file_by_invalid_id(
     assert len(content["errors"]) == 1
     assert content["errors"][0]["message"] == f"Invalid ID: {id}. Expected: ExportFile."
     assert content["data"]["exportFile"] is None
+
+
+def test_query_export_file_metadata(
+    staff_api_client, user_export_file, permission_manage_products
+):
+    # given
+    expires_at = datetime.datetime(2026, 5, 27, 10, 0, tzinfo=datetime.UTC)
+    file_size = 1024
+    user_export_file.expires_at = expires_at
+    user_export_file.file_size = file_size
+    user_export_file.save(update_fields=["expires_at", "file_size", "updated_at"])
+
+    query = EXPORT_FILE_QUERY
+    variables = {"id": graphene.Node.to_global_id("ExportFile", user_export_file.pk)}
+
+    # when
+    response = staff_api_client.post_graphql(
+        query,
+        variables=variables,
+        permissions=[permission_manage_products],
+    )
+
+    # then
+    content = get_graphql_content(response)
+    data = content["data"]["exportFile"]
+    assert data["expiresAt"] == expires_at.isoformat()
+    assert data["fileSize"] == file_size
 
 
 def test_query_export_file_with_invalid_object_type(

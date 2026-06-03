@@ -111,11 +111,17 @@ def export_voucher_codes_task(
 def delete_old_export_files():
     now = timezone.now()
 
-    events = ExportEvent.objects.filter(
-        date__lte=now - settings.EXPORT_FILES_TIMEDELTA,
-    ).values("export_file_id")
+    events = ExportEvent.objects.filter(date__lte=now - settings.EXPORT_FILES_TIMEDELTA)
     export_files = ExportFile.objects.filter(
-        Q(events__isnull=True) | Exists(events.filter(export_file_id=OuterRef("id")))
+        Q(expires_at__lte=now)
+        | Q(
+            expires_at__isnull=True,
+            events__isnull=True,
+        )
+        | (
+            Q(expires_at__isnull=True)
+            & Exists(events.filter(export_file_id=OuterRef("id")))
+        )
     )
 
     if not export_files:
